@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { useSpeechRecognition } from '../../hooks/useSpeechRecognition';
 import { useCommunication } from '../../context/CommunicationContext';
 import { Mic, MicOff, Send, AlertTriangle, Sparkles } from 'lucide-react';
@@ -7,11 +7,14 @@ export const VoiceInput: React.FC = () => {
   const { addMessage } = useCommunication();
   const [manualText, setManualText] = useState('');
 
-  const handleFinalSpeech = (recognizedText: string) => {
-    if (recognizedText.trim()) {
-      addMessage(recognizedText.trim(), 'other');
-    }
-  };
+  const handleFinalSpeech = useCallback(
+    (recognizedText: string) => {
+      if (recognizedText.trim()) {
+        addMessage(recognizedText.trim(), 'other');
+      }
+    },
+    [addMessage]
+  );
 
   const { isListening, transcript, isSupported, error, startListening, stopListening } =
     useSpeechRecognition(handleFinalSpeech);

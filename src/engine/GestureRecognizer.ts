@@ -2,10 +2,12 @@ import { Point3D, GestureId, RecognitionResult } from '../types';
 import { LandmarkNormalizer } from './LandmarkNormalizer';
 import { GeometricClassifier } from './GeometricClassifier';
 import { MotionAnalyzer } from './MotionAnalyzer';
+import { CustomTemplateLearner } from './CustomTemplateLearner';
 import { GESTURE_VOCABULARY } from '../constants/vocabulary';
 
 export class GestureRecognizer {
   private motionAnalyzer = new MotionAnalyzer();
+  private customLearner = new CustomTemplateLearner();
 
   // Hold-to-confirm state
   private candidateGesture: GestureId = 'UNKNOWN';
@@ -36,7 +38,17 @@ export class GestureRecognizer {
     const motionScore = this.motionAnalyzer.getMotionScore();
 
     // 2. Classify raw frame
-    const frameResult = GeometricClassifier.classifyFrame(normLandmarks, motionScore);
+    const builtInResult = GeometricClassifier.classifyFrame(normLandmarks, motionScore);
+    const customResult = this.customLearner.classifyCustom(normLandmarks);
+
+    let frameResult = builtInResult;
+    if (
+      customResult &&
+      customResult.confidence >= 80 &&
+      customResult.confidence >= builtInResult.confidence
+    ) {
+      frameResult = customResult;
+    }
 
     const now = Date.now();
     const isCooldownActive =
@@ -74,16 +86,18 @@ export class GestureRecognizer {
       this.resetHold();
     }
 
+    const currentDef = frameResult.definition || GESTURE_VOCABULARY[frameResult.gestureId];
+
     return {
       gestureId: frameResult.gestureId,
       confidence: frameResult.confidence,
-      definition: GESTURE_VOCABULARY[frameResult.gestureId],
+      definition: currentDef,
       isConfirmed,
       holdProgress: isConfirmed ? 1.0 : progress,
       reasoning: isCooldownActive
-        ? `Coooling down... release hand to repeat ${frameResult.gestureId}`
+        ? `Cooling down... release hand to repeat ${frameResult.gestureId}`
         : isConfirmed
-        ? `Confirmed! Spoken aloud: "${GESTURE_VOCABULARY[frameResult.gestureId]?.phrase}"`
+        ? `Confirmed! Spoken aloud: "${currentDef?.phrase}"`
         : `Holding gesture (${Math.round(progress * 100)}%)`,
     };
   }

@@ -60,6 +60,7 @@ export class CustomTemplateLearner {
   }
 
   public classifyCustom(normLandmarks: Point3D[]): RecognitionResult | null {
+    this.loadFromStorage();
     if (this.templates.length === 0 || !normLandmarks || normLandmarks.length < 21) {
       return null;
     }
@@ -86,10 +87,10 @@ export class CustomTemplateLearner {
     if (bestMatch && minDistance < 0.45) {
       const confidence = Math.min(98, Math.round((1 - minDistance / 0.45) * 40 + 60));
       return {
-        gestureId: 'UNKNOWN',
+        gestureId: bestMatch.label as GestureId,
         confidence,
         definition: {
-          id: 'UNKNOWN',
+          id: bestMatch.label as GestureId,
           label: bestMatch.label,
           phrase: bestMatch.phrase,
           emoji: bestMatch.emoji,

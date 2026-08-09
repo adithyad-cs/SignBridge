@@ -122,34 +122,34 @@ export class GeometricClassifier {
 
     const p = normLandmarks;
 
-    // 1. EMERGENCY (All 5 extended & wide spread + high motion or wide open)
-    if (
-      f.thumbExtended &&
-      f.indexExtended &&
+    // 1. HELLO (OK-hand sign: Thumb and index finger form a circle, other three fingers extended)
+    const isOkSign =
+      f.thumbIndexPinch &&
       f.middleExtended &&
       f.ringExtended &&
-      f.pinkyExtended &&
-      motionScore > 1.2
-    ) {
+      f.pinkyExtended;
+
+    if (isOkSign) {
       return {
-        gestureId: 'EMERGENCY',
-        confidence: Math.min(99, Math.round(88 + motionScore * 8)),
-        definition: GESTURE_VOCABULARY.EMERGENCY,
+        gestureId: 'HELLO',
+        confidence: 96,
+        definition: GESTURE_VOCABULARY.HELLO,
         isConfirmed: false,
         holdProgress: 0,
-        reasoning: 'Rapidly shaking open palm detected',
+        reasoning: 'OK sign detected (Thumb & index forming circle, 3 fingers extended)',
       };
     }
 
-    // 2. STOP (Flat open palm facing camera, stationary)
-    if (
+    // 2. STOP (Open palm with all five fingers extended, facing camera, held relatively still)
+    const isOpenPalm =
       f.indexExtended &&
       f.middleExtended &&
       f.ringExtended &&
       f.pinkyExtended &&
-      motionScore < 0.8
-    ) {
-      // Check if open flat palm
+      f.thumbExtended &&
+      !f.thumbIndexPinch;
+
+    if (isOpenPalm && motionScore < 1.5) {
       return {
         gestureId: 'STOP',
         confidence: 96,
@@ -160,32 +160,77 @@ export class GeometricClassifier {
       };
     }
 
-    // 3. HELLO (Flat open palm with lateral movement / wave)
-    if (
+    // 3. EMERGENCY (✌️ Index + Middle fingers extended UP, Ring and Pinky curled)
+    const isEmergencyV =
       f.indexExtended &&
       f.middleExtended &&
-      f.ringExtended &&
-      f.pinkyExtended &&
-      motionScore >= 0.8
-    ) {
+      (f.ringCurled || !f.ringExtended) &&
+      (f.pinkyCurled || !f.pinkyExtended) &&
+      !f.thumbIndexPinch;
+
+    if (isEmergencyV) {
       return {
-        gestureId: 'HELLO',
-        confidence: 94,
-        definition: GESTURE_VOCABULARY.HELLO,
+        gestureId: 'EMERGENCY',
+        confidence: 96,
+        definition: GESTURE_VOCABULARY.EMERGENCY,
         isConfirmed: false,
         holdProgress: 0,
-        reasoning: 'Waving open hand detected',
+        reasoning: 'Two-finger V sign emergency gesture detected (Index & Middle extended)',
       };
     }
 
-    // 4. YES (Fist + Thumbs Up)
+    // 4. HELP / SOS (🤟 Index + Pinky extended, Middle & Ring curled)
     if (
+      f.indexExtended &&
+      f.pinkyExtended &&
+      (f.middleCurled || !f.middleExtended) &&
+      (f.ringCurled || !f.ringExtended)
+    ) {
+      return {
+        gestureId: 'HELP',
+        confidence: 94,
+        definition: GESTURE_VOCABULARY.HELP,
+        isConfirmed: false,
+        holdProgress: 0,
+        reasoning: 'Index and pinky extended HELP/SOS sign detected',
+      };
+    }
+
+    // 5. THANK YOU (🫰 Thumb and Index finger pinched, Middle/Ring/Pinky curled)
+    if (
+      f.thumbIndexPinch &&
+      (f.middleCurled || !f.middleExtended) &&
+      (f.ringCurled || !f.ringExtended) &&
+      (f.pinkyCurled || !f.pinkyExtended)
+    ) {
+      return {
+        gestureId: 'THANK_YOU',
+        confidence: 94,
+        definition: GESTURE_VOCABULARY.THANK_YOU,
+        isConfirmed: false,
+        holdProgress: 0,
+        reasoning: 'Thumb and index pinch THANK YOU gesture detected',
+      };
+    }
+
+    const allFourFingersCurled =
       f.indexCurled &&
       f.middleCurled &&
       f.ringCurled &&
-      f.pinkyCurled &&
-      f.thumbDirectionY === 'up'
-    ) {
+      f.pinkyCurled;
+
+    // Thumb extended UP high above index MCP (p[5]) for a real Thumbs Up
+    const isThumbExtendedUp =
+      f.thumbDirectionY === 'up' &&
+      (p[5].y - p[4].y > 0.30 || (f.thumbExtended && p[4].y < p[2].y - 0.30));
+
+    // Thumb extended DOWN low below index MCP (p[5]) for a real Thumbs Down
+    const isThumbExtendedDown =
+      f.thumbDirectionY === 'down' &&
+      (p[4].y - p[5].y > 0.30 || (f.thumbExtended && p[4].y > p[2].y + 0.30));
+
+    // 6. YES (Fist + Thumb extended straight UP)
+    if (allFourFingersCurled && isThumbExtendedUp) {
       return {
         gestureId: 'YES',
         confidence: 95,
@@ -196,18 +241,15 @@ export class GeometricClassifier {
       };
     }
 
-    // 5. NO (Fist + Thumbs Down OR Index-Middle-Thumb pinch)
-    if (
-      (f.indexCurled && f.middleCurled && f.ringCurled && f.pinkyCurled && f.thumbDirectionY === 'down') ||
-      (f.thumbIndexPinch && f.ringCurled && f.pinkyCurled)
-    ) {
+    // 7. NO (Fist + Thumb extended straight DOWN)
+    if (allFourFingersCurled && isThumbExtendedDown) {
       return {
         gestureId: 'NO',
         confidence: 92,
         definition: GESTURE_VOCABULARY.NO,
         isConfirmed: false,
         holdProgress: 0,
-        reasoning: 'Thumbs down or pinch sign detected',
+        reasoning: 'Thumbs down sign detected',
       };
     }
 
@@ -228,40 +270,7 @@ export class GeometricClassifier {
       };
     }
 
-    // 7. HELP (Upright fist with thumb wrapped or fist resting position)
-    if (
-      f.indexCurled &&
-      f.middleCurled &&
-      f.ringCurled &&
-      f.pinkyCurled &&
-      f.thumbDirectionY === 'neutral'
-    ) {
-      return {
-        gestureId: 'HELP',
-        confidence: 91,
-        definition: GESTURE_VOCABULARY.HELP,
-        isConfirmed: false,
-        holdProgress: 0,
-        reasoning: 'Solid fist gesture detected',
-      };
-    }
 
-    // 8. THANK YOU (Flat open hand tilted, fingers together)
-    if (
-      f.indexExtended &&
-      f.middleExtended &&
-      !f.pinkyExtended &&
-      f.indexMiddleClose
-    ) {
-      return {
-        gestureId: 'THANK_YOU',
-        confidence: 89,
-        definition: GESTURE_VOCABULARY.THANK_YOU,
-        isConfirmed: false,
-        holdProgress: 0,
-        reasoning: 'Open tilted hand gesture detected',
-      };
-    }
 
     // 9. PAIN (Index finger extended alone pointing)
     if (

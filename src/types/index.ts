@@ -17,7 +17,8 @@ export type GestureId =
   | 'PAIN'
   | 'EMERGENCY'
   | 'BATHROOM'
-  | 'UNKNOWN';
+  | 'UNKNOWN'
+  | (string & {});
 
 export interface GestureDefinition {
   id: GestureId;

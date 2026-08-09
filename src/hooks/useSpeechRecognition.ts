@@ -20,6 +20,11 @@ export function useSpeechRecognition(
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recognitionRef = useRef<any>(null);
+  const onFinalResultRef = useRef(onFinalResult);
+
+  useEffect(() => {
+    onFinalResultRef.current = onFinalResult;
+  }, [onFinalResult]);
 
   useEffect(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -53,8 +58,8 @@ export function useSpeechRecognition(
       setTranscript(currentTranscript);
 
       if (isFinal && currentTranscript.trim()) {
-        if (onFinalResult) {
-          onFinalResult(currentTranscript.trim());
+        if (onFinalResultRef.current) {
+          onFinalResultRef.current(currentTranscript.trim());
         }
         setIsListening(false);
       }
@@ -62,6 +67,10 @@ export function useSpeechRecognition(
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onerror = (event: any) => {
+      if (event.error === 'aborted') {
+        setIsListening(false);
+        return;
+      }
       console.error('Speech recognition error:', event.error);
       setError(`Voice error: ${event.error}`);
       setIsListening(false);
@@ -82,7 +91,7 @@ export function useSpeechRecognition(
         }
       }
     };
-  }, [onFinalResult]);
+  }, []);
 
   const startListening = useCallback(() => {
     if (!recognitionRef.current || isListening) return;
@@ -99,13 +108,16 @@ export function useSpeechRecognition(
 
   const stopListening = useCallback(() => {
     if (!recognitionRef.current || !isListening) return;
+    if (transcript.trim() && onFinalResultRef.current) {
+      onFinalResultRef.current(transcript.trim());
+    }
     try {
       recognitionRef.current.stop();
       setIsListening(false);
     } catch {
       setIsListening(false);
     }
-  }, [isListening]);
+  }, [isListening, transcript]);
 
   const resetTranscript = useCallback(() => {
     setTranscript('');

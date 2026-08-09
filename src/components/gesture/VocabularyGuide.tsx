@@ -28,7 +28,9 @@ export const VocabularyGuide: React.FC = () => {
           >
             <div>
               <div className="flex items-center justify-between mb-2">
-                <span className="text-3xl">{item.emoji}</span>
+                <span className="text-3xl" style={{ fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", sans-serif' }}>
+                  {item.emoji}
+                </span>
                 <span
                   className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                     item.category === 'emergency'
