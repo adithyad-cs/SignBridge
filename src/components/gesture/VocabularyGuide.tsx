@@ -19,6 +19,18 @@ export const VocabularyGuide: React.FC = () => {
         </div>
       </div>
 
+      {/* Instruction Banner */}
+      <div className="bg-indigo-500/10 border border-indigo-500/20 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-extrabold text-indigo-300 flex items-center gap-2">
+            Learn a Gesture → Try It Live
+          </h3>
+          <p className="text-xs text-slate-300 mt-0.5 font-medium">
+            Explore the supported gestures below, then go to Dashboard to test them using your camera.
+          </p>
+        </div>
+      </div>
+
       {/* Vocabulary Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {ALL_GESTURE_LIST.map((item) => (
